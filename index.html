@@ -94,7 +94,11 @@ function resize() {
   const ng = vh - 72;
   if (groundY > 0 && Math.abs(ng - groundY) > 0.5) {
     const dy = ng - groundY;
-    for (const o of obstacles) if (o.type === 'struct' && !o.floating) { for (const b of o.blocks) b.y += dy; for (const p of o.pigs) p.y += dy; }
+    for (const o of obstacles) {
+      if (o.type === 'struct' && !o.floating) { for (const b of o.blocks) b.y += dy; for (const p of o.pigs) p.y += dy; }
+      // проём трубы держим внутри экрана, иначе после поворота он уедет под землю
+      else if (o.type === 'pipe') { const lo = o.gapH / 2 + 40, hi = ng - o.gapH / 2 - 40; o.gapY = hi < lo ? (lo + hi) / 2 : clamp(o.gapY + dy, lo, hi); }
+    }
     bird.y += dy;
   }
   groundY = ng;
@@ -108,7 +112,7 @@ bird.y = vh * 0.42;
 // ===================== АУДИО (Web Audio API) =====================
 const MELODY = [0, 4, 7, null, 9, 7, 4, null, 0, 4, 7, 9, 12, null, 9, null, -3, 0, 4, null, 7, 4, 0, null, -3, 0, 4, 7, 9, null, 7, null];
 const BASS_ROOT = [-24, -27, -29, -19];
-const Audio = {
+const Sfx = {
   ctx: null, master: null, musicGain: null, noiseBuf: null, muted: false, nextNote: 0, step: 0,
   init() {
     if (this.ctx) return;
@@ -162,12 +166,12 @@ const ICON_ON = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" class=
 const ICON_OFF = '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z" class="fill"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
 const ICON_PAUSE = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5" class="fill"/><rect x="14" y="5" width="4" height="14" rx="1.5" class="fill"/></svg>';
 const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7V5z" class="fill"/></svg>';
-Audio.muted = store('bird-muted') === '1';
-btnSound.innerHTML = Audio.muted ? ICON_OFF : ICON_ON;
+Sfx.muted = store('bird-muted') === '1';
+btnSound.innerHTML = Sfx.muted ? ICON_OFF : ICON_ON;
 btnPause.innerHTML = ICON_PAUSE;
 btnPause.disabled = true;
 
-function toggleSound() { Audio.init(); Audio.setMuted(!Audio.muted); store('bird-muted', Audio.muted ? '1' : '0'); btnSound.innerHTML = Audio.muted ? ICON_OFF : ICON_ON; }
+function toggleSound() { Sfx.init(); Sfx.setMuted(!Sfx.muted); store('bird-muted', Sfx.muted ? '1' : '0'); btnSound.innerHTML = Sfx.muted ? ICON_OFF : ICON_ON; }
 btnSound.addEventListener('click', e => { toggleSound(); e.currentTarget.blur(); });
 btnPause.addEventListener('click', e => { togglePause(); e.currentTarget.blur(); });
 
@@ -272,7 +276,7 @@ function spawnStruct(x) {
     if (lvl >= 2 && Math.random() < 0.5) {
       for (let i = 0; i < n; i++) addB(BS * 2, i * BS, mat(i === 0));
       addB(-BS * 0.25, n * BS, pick(['wood', 'ice']), BS * 2.5, 24);
-      addP(BS, 0); addP(BS, n * BS + 24); s.w = BS * 2.5;
+      addP(BS, 0); addP(BS, n * BS + 24); s.w = BS * 3;
     }
   } else if (t === 'pyramid') {
     const rows = lvl >= 4 ? [4, 3, 2, 1] : [3, 2, 1];
@@ -282,12 +286,12 @@ function spawnStruct(x) {
     const h = lvl >= 3 ? 3 : 2;
     for (let i = 0; i < h; i++) { addB(0, i * BS, mat(true)); addB(BS * 2, i * BS, mat(true)); }
     addB(-BS * 0.25, h * BS, pick(['wood', 'ice']), BS * 2.5, 24);
-    addP(BS, 0); addP(BS, h * BS + 24); s.w = BS * 2.5;
+    addP(BS, 0); addP(BS, h * BS + 24); s.w = BS * 3;
   } else if (t === 'fortress') {
     addB(0, 0, 'stone'); addB(BS, 0, 'stone'); addB(BS * 2, 0, 'stone');
     addB(BS * 0.5, BS, 'wood'); addB(BS * 1.5, BS, 'wood');
     addB(BS * 0.25, BS * 2, 'ice', BS * 2.5, 24); addB(BS * 1.0, BS * 2 + 24, 'wood');
-    addP(BS * 0.6, BS * 2 + 24); addP(BS * 1.5, BS * 3 + 24); s.w = BS * 2.5;
+    addP(BS * 0.6, BS * 2 + 24); addP(BS * 1.5, BS * 3 + 24); s.w = BS * 3;
   } else if (t === 'float') {
     s.floating = true;
     const fy = rand(groundY * 0.3, groundY * 0.58);
@@ -367,7 +371,7 @@ function destroyBlock(s, b) {
   const mult = comboStep(), m = MAT[b.mat], pts = m.pts * mult; score += pts;
   spawnChunks(b.x + b.w / 2, b.y + b.h / 2, b.mat, 12);
   addText(b.x + b.w / 2 - scrollX, b.y, '+' + pts, m.label, 26, mult > 1 ? 'x' + mult : '');
-  Audio[m.sound](); shake = Math.max(shake, b.mat === 'stone' ? 8 : 5);
+  Sfx[m.sound](); shake = Math.max(shake, b.mat === 'stone' ? 8 : 5);
 }
 function popPig(s, p, reason) {
   if (p.dead) return;
@@ -376,7 +380,7 @@ function popPig(s, p, reason) {
   const sx = p.x - scrollX, sy = p.y;
   addText(sx, sy - 10, '+' + pts, '#b6ff5e', 32, mult > 1 ? 'x' + mult : '');
   rings.push({ sx, sy, r: 10, vr: 260, t: 0, life: 0.4, color: '#ffffff', lw: 5 });
-  spawnPigBits(p.x, p.y); Audio.pop(); shake = Math.max(shake, 6);
+  spawnPigBits(p.x, p.y); Sfx.pop(); shake = Math.max(shake, 6);
   if (reason === 'fall') addText(sx, sy - 50, 'УПАЛА!', '#fff', 18);
   if (reason === 'crush') addText(sx, sy - 50, 'РАЗДАВЛЕНА!', '#fff', 18);
 }
@@ -391,13 +395,15 @@ function resolveBlockHit(s, b) {
   if (breakable) { destroyBlock(s, b); bird.vy *= 0.8; if (bird.vy > 0 && bird.vy < 150) bird.vy = 150; return 'break'; }
   if (Math.abs(nx) > Math.abs(ny)) {
     if (nx > 0) return 'ignore';
-    bird.y = b.y - r; bird.vy = Math.min(bird.vy, -470); bird.kvx = -220; shake = Math.max(shake, 4);
-    if (b.mat === 'stone') { Audio.clank(); spawnStars(bird.x + 10, bird.y + 10); }
-    else { b.cracked = true; Audio.knock(); dust(b.x, b.y, 3); }
+    // отталкиваем вбок: ставить птицу на верх блока нельзя — по стопке она «вскарабкается» на крышу
+    bird.offX = Math.min(bird.offX, (b.x - r) - scrollX - bird.homeX);
+    bird.kvx = -220; bird.vy = Math.min(bird.vy, -300); shake = Math.max(shake, 4);
+    if (b.mat === 'stone') { Sfx.clank(); spawnStars(bird.x + 10, bird.y + 10); }
+    else { b.cracked = true; Sfx.knock(); dust(b.x, b.y, 3); }
     return 'bounce';
   }
   if (ny < 0) { bird.y = b.y - r; if (bird.vy > 0) bird.vy = 0; return 'perch'; }
-  bird.y = b.y + b.h + r; bird.vy = Math.max(bird.vy, 120); bird.kvx = -120; Audio.clank(); return 'bounce';
+  bird.y = b.y + b.h + r; bird.vy = Math.max(bird.vy, 120); bird.kvx = -120; Sfx.clank(); return 'bounce';
 }
 function collideStruct(s) {
   const bx = bird.x + scrollX, r = bird.r;
@@ -417,13 +423,13 @@ function damage(kind) {
   if (bird.invuln > 0 || state !== 'playing') return;
   lives--; combo = 0; comboT = 0; shake = Math.max(shake, 12); flash = 1;
   bird.invuln = 2.0; bird.vy = -430; bird.kvx = -200;
-  Audio.hit(); spawnStars(bird.x, bird.y);
+  Sfx.hit(); spawnStars(bird.x, bird.y);
   addText(bird.x, bird.y - 40, kind === 'ground' ? 'ОЙ!' : kind === 'spikes' ? 'АЙ!' : 'БАМ!', '#ff5a4e', 28);
   if (lives <= 0) die();
 }
 function die() {
   state = 'dying'; dyingT = 0; newBest = score > best; best = Math.max(best, score); store('bird-best', String(best));
-  Audio.gameOver(); btnPause.disabled = true;
+  Sfx.gameOver(); btnPause.disabled = true;
 }
 
 // ===================== УПРАВЛЕНИЕ ИГРОЙ =====================
@@ -435,7 +441,7 @@ function startGame() {
   nextSpawnX = scrollX + vw + 260; hintT = firstRun ? 7 : 3; firstRun = false;
   btnPause.disabled = false; btnPause.innerHTML = ICON_PAUSE;
 }
-function flap() { if (state !== 'playing') return; bird.vy = FLAP; bird.wingT = 0.3; Audio.flap(); }
+function flap() { if (state !== 'playing') return; bird.vy = FLAP; bird.wingT = 0.3; Sfx.flap(); }
 function togglePause() {
   if (state === 'playing') { state = 'paused'; btnPause.innerHTML = ICON_PLAY; }
   else if (state === 'paused') { state = 'playing'; btnPause.innerHTML = ICON_PAUSE; }
@@ -468,12 +474,12 @@ function update(dt) {
     return;
   }
   // ---- игра ----
-  Audio.music();
+  Sfx.music();
   scrollX += speed * dt;
   const m = Math.floor(scrollX / 40) - meterOffset;
   if (m > lastMeter) { score += m - lastMeter; lastMeter = m; meters = m; }
   const nl = 1 + Math.floor(meters / 250);
-  if (nl > level) { level = nl; speed = Math.min(BASE_SPEED + (level - 1) * 22, 430); bannerT = 2.4; Audio.levelUp(); }
+  if (nl > level) { level = nl; speed = Math.min(BASE_SPEED + (level - 1) * 22, 430); bannerT = 2.4; Sfx.levelUp(); }
   // птица
   bird.vy = Math.min(bird.vy + G * dt, 950); bird.y += bird.vy * dt;
   bird.kvx += (-bird.offX * 45 - bird.kvx * 7) * dt; bird.offX += bird.kvx * dt; bird.x = bird.homeX + bird.offX;
@@ -721,7 +727,8 @@ function beginOverlay(w, h) {
 }
 function endOverlay() { ctx.restore(); }
 function panel(w, h) {
-  const x = (vw - w) / 2, y = (vh - h) / 2;
+  // координаты локальные: beginOverlay уже отцентровал и отмасштабировал всю панель
+  const x = 0, y = 0;
   rr(x + 4, y + 8, w, h, 28); ctx.fillStyle = 'rgba(43,29,18,0.45)'; ctx.fill();
   const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#fff9e3'); g.addColorStop(1, '#ffe7b3');
   rr(x, y, w, h, 28); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
@@ -766,7 +773,7 @@ function drawMenu() {
   keycap(cx + 10, cy, 34, 32, 'R'); text('— заново', cx + 52, cy + 16, 16, INK, 'left', 0);
   keycap(cx + 140, cy, 34, 32, 'P'); text('— пауза', cx + 182, cy + 16, 16, INK, 'left', 0);
   const ly = P.y + 236;
-  const items = [['wood', 'ДЕРЕВО · +50', 'бей на скорости'], ['ice', 'ЛЁД · +50', 'крошится всегда'], ['stone', 'КАМЕНЬ · +150', 'пикирование или комбо x3'], ['pig', 'СВИНКА · +300', 'лопни её!'], ['pipe', 'ТРУБЫ И ШИПЫ', 'минус жизнь']];
+  const items = [['wood', 'ДЕРЕВО · +50', 'бей на скорости'], ['ice', 'ЛЁД · +50', 'крошится всегда'], ['stone', 'КАМЕНЬ · +150', 'пикирование или x3'], ['pig', 'СВИНКА · +300', 'лопни её!'], ['pipe', 'ТРУБЫ И ШИПЫ', 'минус жизнь']];
   items.forEach((it, i) => {
     const ix = cx - 350 + i * 140; drawLegendIcon(it[0], ix + 20, ly + 22);
     text(it[1], ix, ly + 64, 14, INK, 'left', 0); text(it[2], ix, ly + 82, 13, '#6b4a2b', 'left', 0);
@@ -833,7 +840,7 @@ function render() {
 function toLogical(e) { const r = canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / scale, y: (e.clientY - r.top) / scale }; }
 function hitButton(x, y) { for (let i = buttons.length - 1; i >= 0; i--) { const b = buttons[i]; if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b; } return null; }
 canvas.addEventListener('pointerdown', e => {
-  e.preventDefault(); Audio.init(); Audio.resume();
+  e.preventDefault(); Sfx.init(); Sfx.resume();
   const p = toLogical(e), b = hitButton(p.x, p.y);
   if (b) { doAction(b.action); return; }
   if (state === 'menu') { startGame(); flap(); }
@@ -847,7 +854,7 @@ canvas.addEventListener('pointermove', e => {
 window.addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
-  Audio.init(); Audio.resume();
+  Sfx.init(); Sfx.resume();
   switch (e.code) {
     case 'Space': case 'ArrowUp': case 'KeyW': case 'Enter':
       if (state === 'menu') { startGame(); flap(); }
