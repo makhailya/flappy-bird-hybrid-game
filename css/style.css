@@ -1,0 +1,12 @@
+/* Птица-Снаряд — стили страницы и кнопок управления.
+   Вся игровая графика рисуется на canvas, здесь только каркас. */
+
+html,body{margin:0;height:100%;overflow:hidden;background:#2f9ef0;font-family:"Arial Rounded MT Bold","Segoe UI","Helvetica Neue",Arial,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#game{display:block;width:100vw;height:100vh;touch-action:none;cursor:pointer}
+#ui{position:fixed;top:12px;right:12px;display:flex;gap:8px;z-index:5}
+#ui button{width:46px;height:46px;border-radius:14px;border:3px solid #4e2e0c;background:#fff6d5;box-shadow:0 4px 0 #4e2e0c;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:transform .08s,box-shadow .08s,background .15s}
+#ui button:hover{background:#ffe9a8}
+#ui button:active{transform:translateY(3px);box-shadow:0 1px 0 #4e2e0c}
+#ui button:disabled{opacity:.4;cursor:default;transform:none;box-shadow:0 4px 0 #4e2e0c}
+#ui svg{width:24px;height:24px;stroke:#4e2e0c;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+#ui .fill{fill:#4e2e0c;stroke:none}
