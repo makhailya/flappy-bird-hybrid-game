@@ -7,6 +7,9 @@ Thumbs.db
 .idea/
 *.swp
 
+# Node (только для проверок в tests/)
+node_modules/
+
 # Archives (не коммитим zip-архивы, только код)
 *.zip
 *.tar
