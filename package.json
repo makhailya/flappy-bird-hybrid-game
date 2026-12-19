@@ -1,0 +1,12 @@
+{
+  "name": "flappy-bird-hybrid-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Птица-Снаряд — Flappy Bird × Angry Birds: браузерная игра на Canvas 2D",
+  "scripts": {
+    "test": "node tests/check.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}
